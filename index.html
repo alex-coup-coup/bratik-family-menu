@@ -1,34 +1,618 @@
+ 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b2b">
+<title>Братик 6.0</title>
+<style>
+*{box-sizing:border-box}
+:root{
+--bg:#101815;--card:#1d2b24;
+--text:#edf5ef;--muted:#a6b8ac;
+--border:#35473d;--green:#27865c;
+}
+body.light{
+--bg:#f2f5ef;--card:#fff;
+--text:#193a29;--muted:#617568;
+--border:#d5dfd6;
+}
+body{
+margin:0;background:var(--bg);
+color:var(--text);font:16px system-ui;
+}
+header{background:#173b2b;color:white;padding:25px}
+header h1{font-size:32px;margin:8px 0}
+main{max-width:850px;margin:auto;padding:16px 16px 110px}
+section{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:18px;padding:16px;margin:12px 0;
+}
+h2,h3{margin:8px 0 15px}
+small,p.muted{color:var(--muted)}
+button,input,select,textarea{
+font:inherit;border-radius:10px;padding:11px;
+border:1px solid var(--border);
+}
+button{background:var(--green);color:white;cursor:pointer}
+button.secondary{background:var(--card);color:var(--text)}
+input,select,textarea{
+background:var(--bg);color:var(--text);
+width:100%;margin:5px 0;
+}
+nav{
+position:fixed;bottom:0;left:0;right:0;
+display:flex;overflow:auto;gap:5px;
+padding:8px 6px calc(8px + env(safe-area-inset-bottom));
+background:var(--bg);border-top:1px solid var(--border);
+}
+nav button{flex:1;min-width:65px;font-size:12px;padding:10px 4px}
+nav button.active{background:var(--green)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.item{border-bottom:1px solid var(--border);padding:12px 0}
+.item:last-child{border:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{font-size:26px;font-weight:bold}
+img{max-width:100%;border-radius:12px}
+details{margin:10px 0}
+summary{cursor:pointer}
+.progress{height:10px;background:var(--border);border-radius:10px;overflow:hidden}
+.progress div{height:100%;background:var(--green)}
+</style>
+</head>
+<body>
+<header>
+<small>СЕМЕЙНЫЙ ПОМОЩНИК · 6.0</small>
+<h1>🍳 Братик</h1>
+Домашняя кухня и покупки
+</header>
+<main id="app">Загружаем рецепты...</main>
+<nav id="nav"></nav>
 <script>
-fetch('recipes.json')
-  .then(response => {
-    if (!response.ok) {
-      throw new Error('Ошибка загрузки');
-    }
-    return response.json();
-  })
-  .then(data => {
-    if (data.length !== 300) {
-      throw new Error('База неполная');
-    }
+"use strict";
 
-    const convert = r => [
-      r.meal,
-      r.name,
-      r.ingredients,
-      r.steps
-    ];
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??"").replace(/[&<>"']/g,
+c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
+'"':"&quot;","'":"&#39;"}[c]));
+const key="bratik55";
 
-    recipes = data
-      .filter(r => r.group !== 'Детские блюда')
-      .map(convert);
+let old={};
+try{old=JSON.parse(localStorage.getItem(key)||"{}")||{}}
+catch(e){}
 
-    child = data
-      .filter(r => r.group === 'Детские блюда')
-      .map(convert);
+let s={
+stock:[],buy:[],history:[],fav:[],done:[],
+adults:2,kids:1,age:20,budget:25000,
+theme:"dark",choices:{},...old
+};
 
-    render();
-  })
-  .catch(error => {
-    console.error(error);
-  });
+s.choices=s.choices||{};
+let db=[],page="home",error="",search="";
+let scanRows=[],preview="",scanType="receipt";
+
+const categories=[
+"Овощи и фрукты","Мясо","Молочные продукты",
+"Заморозка","Хлеб","Бакалея","Рыба",
+"Напитки","Соусы","Сладости","Другое"
+];
+
+const meals=["Завтрак","Обед","Полдник","Ужин"];
+
+const tabs=[
+["home","🏠","Главная"],
+["stock","🧊","Запасы"],
+["scan","📷","Сканер"],
+["buy","🛒","Покупки"],
+["menu","🍽️","Меню"],
+["week","📅","Неделя"],
+["recipes","📖","Рецепты"],
+["fav","❤️","Избранное"],
+["budget","💳","Бюджет"],
+["settings","⚙️","Семья"]
+];
+
+function save(){
+localStorage.setItem(key,JSON.stringify(s));
+applyTheme();
+}
+
+function applyTheme(){
+document.body.classList.toggle("light",
+s.theme==="light"||
+(s.theme==="system"&&
+matchMedia("(prefers-color-scheme: light)").matches));
+}
+
+function dateKey(d=new Date()){
+return d.getFullYear()+"-"+
+String(d.getMonth()+1).padStart(2,"0")+"-"+
+String(d.getDate()).padStart(2,"0");
+}
+
+function dateAt(i){
+let d=new Date();
+d.setDate(d.getDate()+i);
+return d;
+}
+
+function norm(n){return String(n).trim().toLowerCase()}
+function money(n){return Number(n||0).toLocaleString("ru-RU")+" ₽"}
+function num(n){return Math.round(Number(n)*100)/100}
+
+function go(p){page=p;render();window.scrollTo(0,0)}
+
+function merge(list,n,q,u,c=10){
+let x=list.find(v=>norm(v.n)===norm(n)&&v.u===u);
+if(x)x.q=num(Number(x.q)+Number(q));
+else list.push({n,q:Number(q),u,c});
+}
+
+function ingredients(r){
+return (r.ingredients||[]).map(x=>
+Array.isArray(x)?{n:x[0],q:Number(x[1])||0,u:x[2]||"г"}:
+typeof x==="string"?{n:x,q:0,u:"г"}:
+{n:x.name||x.n,q:Number(x.quantity||x.q)||0,u:x.unit||x.u||"г"});
+}
+
+function available(x){
+return s.stock.filter(v=>norm(v.n)===norm(x.n)&&v.u===x.u)
+.reduce((a,v)=>a+Number(v.q),0);
+}
+
+function isChild(r){
+return /детск/i.test(r.group||"");
+}
+
+function portions(child){
+return child?Number(s.kids):Number(s.adults);
+}
+
+function pool(child,meal){
+return db.filter(r=>isChild(r)===child&&r.meal===meal);
+}
+
+function hash(str){
+let h=0;
+for(let c of str)h=(Math.imul(31,h)+c.charCodeAt(0))>>>0;
+return h;
+}
+
+function choiceKey(d,child,meal){
+return dateKey(d)+"|"+child+"|"+meal;
+}
+
+function pick(d,child,meal){
+let a=pool(child,meal);
+if(!a.length)return null;
+let k=choiceKey(d,child,meal);
+let chosen=a.find(r=>r.name===s.choices[k]);
+if(chosen)return chosen;
+let day=Math.floor(Date.UTC(d.getFullYear(),
+d.getMonth(),d.getDate())/86400000);
+return a[(day+hash(meal+child))%a.length];
+}
+
+function replaceMeal(day,child,meal){
+let d=dateAt(day),a=pool(child,meal);
+if(a.length<2)return alert("Других рецептов нет");
+let r=pick(d,child,meal);
+let i=a.indexOf(r);
+s.choices[choiceKey(d,child,meal)]=a[(i+1)%a.length].name;
+save();render();
+}
+
+function missing(r,child){
+return ingredients(r).map(x=>({...x,
+q:num(Math.max(0,x.q*portions(child)-available(x)))
+})).filter(x=>x.q>0);
+}
+
+function addMissing(id){
+let r=db[id];if(!r)return;
+for(let x of missing(r,isChild(r))){
+let exists=s.buy.find(v=>norm(v.n)===norm(x.n)&&v.u===x.u);
+if(exists)exists.q=Math.max(Number(exists.q),x.q);
+else merge(s.buy,x.n,x.q,x.u);
+}
+save();render();alert("Недостающие продукты добавлены");
+}
+
+function favorite(id){
+let r=db[id];if(!r)return;
+if(s.fav.includes(r.name))s.fav=s.fav.filter(x=>x!==r.name);
+else s.fav.push(r.name);
+save();render();
+}
+
+function cook(id){
+let r=db[id];if(!r)return;
+let k=dateKey()+"|"+r.name;
+if(s.done.includes(k))return alert("Сегодня уже приготовлено");
+if(missing(r,isChild(r)).length)
+return alert("Не хватает продуктов");
+if(!confirm("Списать продукты из запасов?"))return;
+for(let x of ingredients(r)){
+let need=x.q*portions(isChild(r));
+for(let v of s.stock){
+if(norm(v.n)!==norm(x.n)||v.u!==x.u)continue;
+let take=Math.min(Number(v.q),need);
+v.q=num(Number(v.q)-take);need-=take;
+}
+}
+s.stock=s.stock.filter(x=>Number(x.q)>0);
+s.done.push(k);save();render();
+}
+
+function recipeCard(r,day=null){
+if(!r)return "<section>Нет подходящего рецепта</section>";
+let id=db.indexOf(r),child=isChild(r);
+let miss=missing(r,child);
+let list=ingredients(r).map(x=>
+`<div>${esc(x.n)} — ${num(x.q*portions(child))} ${esc(x.u)}</div>`).join("");
+let steps=Array.isArray(r.steps)?
+r.steps.map(x=>esc(x)).join("<br>"):esc(r.steps);
+return `<section>
+<small>${esc(r.meal)} · ${child?"Детское":"Взрослые"}</small>
+<h3>${esc(r.name)}</h3>
+<p>${miss.length?"🛒 Не хватает: "+miss.length:"✅ Все продукты есть"}</p>
+<details><summary>Ингредиенты и приготовление</summary>
+<p>${list}</p><p>${steps}</p></details>
+<div class="row">
+<button onclick="addMissing(${id})">🛒 Купить</button>
+<button class="secondary" onclick="favorite(${id})">
+${s.fav.includes(r.name)?"❤️":"🤍"}</button>
+<button class="secondary" onclick="cook(${id})">Готово</button>
+</div>
+${day!==null?`<button style="width:100%;margin-top:8px"
+class="secondary" onclick="replaceMeal(${day},${child},'${r.meal}')">
+🔄 Заменить блюдо</button>`:""}
+</section>`;
+}
+
+function monthlySpent(){
+let m=dateKey().slice(0,7);
+return s.history.filter(x=>String(x.date).startsWith(m))
+.reduce((a,x)=>a+Number(x.total||0),0);
+}
+
+function home(){
+return `<h2>Сегодня</h2>
+<section><small>База рецептов</small>
+<div class="metric">${db.length}</div>
+${error?`<p>${esc(error)}</p>`:"Рецепты загружены"}
+</section>
+<div class="grid">
+<section onclick="go('stock')"><small>Запасы</small>
+<div class="metric">${s.stock.length}</div></section>
+<section onclick="go('buy')"><small>Покупки</small>
+<div class="metric">${s.buy.length}</div></section>
+<section onclick="go('budget')"><small>Расходы месяца</small>
+<h3>${money(monthlySpent())}</h3></section>
+<section onclick="go('fav')"><small>Избранное</small>
+<div class="metric">${s.fav.length}</div></section>
+</div>
+<section>
+<h3>Семья</h3>
+<p>Взрослых: ${s.adults} · Детей: ${s.kids}</p>
+<button onclick="go('menu')">Меню на сегодня</button>
+<button onclick="go('week')">На неделю</button>
+</section>
+<section>
+<h3>Что приготовить из запасов?</h3>
+<button onclick="showStockRecipes()">Подобрать блюда</button>
+</section>`;
+}
+
+function formProduct(prefix){
+return `<input id="${prefix}n" placeholder="Название продукта">
+<div class="row">
+<input id="${prefix}q" type="number" min="0" step="any" placeholder="Количество">
+<select id="${prefix}u"><option>г</option><option>мл</option><option>шт</option></select>
+</div>
+<select id="${prefix}c">${categories.map((c,i)=>
+`<option value="${i}">${c}</option>`).join("")}</select>`;
+}
+
+function readProduct(p){
+let n=$(p+"n").value.trim(),q=Number($(p+"q").value);
+if(!n||q<=0){alert("Введите продукт и количество");return null}
+return {n,q,u:$(p+"u").value,c:Number($(p+"c").value)};
+}
+
+function addProduct(list,p){
+let x=readProduct(p);if(!x)return;
+merge(s[list],x.n,x.q,x.u,x.c);save();render();
+}
+
+function removeItem(list,i){
+s[list].splice(i,1);save();render();
+}
+
+function editItem(list,i){
+let v=s[list][i],q=prompt("Количество",v.q);
+if(q===null||!Number.isFinite(Number(q))||Number(q)<0)return;
+v.q=Number(q);save();render();
+}
+
+function stock(){
+return `<h2>🧊 Запасы продуктов</h2>
+<section>${formProduct("st")}
+<button onclick="addProduct('stock','st')">Добавить в холодильник</button>
+</section>
+${categories.map((c,i)=>{
+let a=s.stock.map((v,j)=>({...v,j})).filter(v=>Number(v.c??10)===i);
+return a.length?`<section><h3>${c}</h3>${a.map(v=>
+`<div class="item"><b>${esc(v.n)}</b><p>${v.q} ${esc(v.u)}</p>
+<button class="secondary" onclick="editItem('stock',${v.j})">Изменить</button>
+<button class="secondary" onclick="removeItem('stock',${v.j})">Удалить</button></div>`
+).join("")}</section>`:"";
+}).join("")}
+<button onclick="showStockRecipes()">Подобрать блюда из запасов</button>`;
+}
+
+function bought(i){
+let v=s.buy[i];
+merge(s.stock,v.n,v.q,v.u,v.c);
+s.buy.splice(i,1);save();render();
+}
+
+function buy(){
+return `<h2>🛒 Список покупок</h2>
+<section>${formProduct("by")}
+<button onclick="addProduct('buy','by')">Добавить</button></section>
+<section>${s.buy.length?s.buy.map((v,i)=>
+`<div class="item"><b>${esc(v.n)}</b>
+<p>${v.q} ${esc(v.u)}</p>
+<button onclick="bought(${i})">✓ Куплено</button>
+<button class="secondary" onclick="editItem('buy',${i})">Изменить</button>
+<button class="secondary" onclick="removeItem('buy',${i})">Удалить</button>
+</div>`).join(""):"Список пока пуст"}</section>`;
+}
+
+function menu(){
+return `<h2>🍽️ Меню на сегодня</h2>
+<h3>Для взрослых</h3>
+${s.adults>0?meals.map(m=>recipeCard(pick(new Date(),false,m),0)).join(""):""}
+<h3>Для детей</h3>
+${s.kids>0&&s.age>=12?
+meals.map(m=>recipeCard(pick(new Date(),true,m),0)).join(""):
+"<p>Детское меню доступно с 12 месяцев.</p>"}`;
+}
+
+function week(){
+return `<h2>📅 Меню на неделю</h2>
+<button onclick="weekShopping()">Список покупок на неделю</button>
+${Array.from({length:7},(_,i)=>{
+let d=dateAt(i);
+return `<section><h3>${d.toLocaleDateString("ru-RU",
+{weekday:"long",day:"numeric",month:"long"})}</h3>
+${[false,true].filter(c=>c?s.kids>0&&s.age>=12:s.adults>0)
+.map(c=>`<h3>${c?"Дети":"Взрослые"}</h3>`+
+meals.map(m=>{
+let r=pick(d,c,m);
+return `<div class="item"><small>${m}</small>
+<p>${esc(r?.name||"Нет рецепта")}</p>
+<button class="secondary" onclick="replaceMeal(${i},${c},'${m}')">🔄 Заменить</button></div>`;
+}).join("")).join("")}</section>`;
+}).join("")}`;
+}
+
+function weekShopping(){
+let all=[];
+for(let i=0;i<7;i++){
+for(let c of [false,true]){
+if(c&&(s.age<12||!s.kids)||!c&&!s.adults)continue;
+for(let m of meals){
+let r=pick(dateAt(i),c,m);if(!r)continue;
+for(let x of ingredients(r))
+merge(all,x.n,x.q*portions(c),x.u);
+}
+}
+}
+for(let x of all){
+let q=num(Math.max(0,x.q-available(x)));
+if(q>0){
+let v=s.buy.find(v=>norm(v.n)===norm(x.n)&&v.u===x.u);
+if(v)v.q=Math.max(v.q,q);
+else merge(s.buy,x.n,q,x.u);
+}
+}
+save();go("buy");
+}
+
+let stockOnly=false,groupFilter="all",limit=30;
+
+function showStockRecipes(){
+stockOnly=true;groupFilter="all";search="";limit=30;go("recipes");
+}
+
+function recipeList(){
+let groups=[...new Set(db.map(r=>r.group))];
+let a=db.filter(r=>
+(!isChild(r)||s.age>=12&&s.kids>0)&&
+(groupFilter==="all"||r.group===groupFilter)&&
+norm(r.name).includes(norm(search)));
+if(stockOnly)a=a.filter(r=>missing(r,isChild(r)).length===0);
+return `<h2>📖 Рецепты</h2>
+<input placeholder="Поиск блюда" value="${esc(search)}"
+oninput="search=this.value;limit=30;updateResults()">
+<select onchange="groupFilter=this.value;limit=30;updateResults()">
+<option value="all">Все категории</option>
+${groups.map(g=>`<option ${groupFilter===g?"selected":""}>${esc(g)}</option>`).join("")}
+</select>
+<button onclick="stockOnly=!stockOnly;render()">
+${stockOnly?"Показать все":"Только из запасов"}</button>
+<div id="results">${resultHtml(a)}</div>`;
+}
+
+function resultHtml(a){
+return `<p>Найдено: ${a.length}</p>`+
+a.slice(0,limit).map(r=>recipeCard(r)).join("")+
+(a.length>limit?`<button onclick="limit+=30;updateResults()">Показать ещё</button>`:"");
+}
+
+function updateResults(){
+let a=db.filter(r=>
+(!isChild(r)||s.age>=12&&s.kids>0)&&
+(groupFilter==="all"||r.group===groupFilter)&&
+norm(r.name).includes(norm(search))&&
+(!stockOnly||missing(r,isChild(r)).length===0));
+$("results").innerHTML=resultHtml(a);
+}
+
+function favorites(){
+return `<h2>❤️ Избранное</h2>`+
+(db.filter(r=>s.fav.includes(r.name)).map(r=>recipeCard(r)).join("")||
+"<section>Пока нет избранных рецептов</section>");
+}
+
+function scan(){
+return `<h2>📷 Сканер</h2>
+<section>
+<select onchange="scanType=this.value;render()">
+<option value="receipt" ${scanType==="receipt"?"selected":""}>Чек магазина</option>
+<option value="fridge" ${scanType==="fridge"?"selected":""}>Фото холодильника</option>
+</select>
+<label>Сделать фото
+<input type="file" accept="image/*" capture="environment" onchange="photo(this)">
+</label>
+<label>Галерея или файл
+<input type="file" accept="image/*" onchange="photo(this)">
+</label>
+${preview?`<img src="${preview}">`:""}
+<p class="muted">Фото для просмотра. Автоматическое распознавание пока не подключено.</p>
+</section>
+<section><h3>Добавить продукты вручную</h3>
+${formProduct("sc")}
+<input id="scprice" type="number" min="0" step="0.01" placeholder="Стоимость, ₽">
+<button onclick="addScan()">Добавить строку</button>
+</section>
+<section>
+${scanRows.map((v,i)=>`<div class="item">
+<b>${esc(v.n)}</b><p>${v.q} ${esc(v.u)} · ${money(v.price)}</p>
+<button class="secondary" onclick="scanRows.splice(${i},1);render()">Удалить</button>
+</div>`).join("")}
+<h3>Итого: ${money(scanRows.reduce((a,v)=>a+v.price,0))}</h3>
+<button onclick="commitScan()">Сохранить в запасы</button>
+</section>`;
+}
+
+function photo(input){
+let f=input.files[0];if(!f)return;
+let reader=new FileReader();
+reader.onload=()=>{preview=reader.result;render()};
+reader.readAsDataURL(f);
+}
+
+function addScan(){
+let x=readProduct("sc");if(!x)return;
+x.price=Math.max(0,Number($("scprice").value)||0);
+scanRows.push(x);render();
+}
+
+function commitScan(){
+if(!scanRows.length)return alert("Добавьте продукты");
+let total=scanRows.reduce((a,v)=>a+v.price,0);
+let signature=JSON.stringify(scanRows);
+if(scanType==="receipt"&&s.history.some(v=>v.key===signature)&&
+!confirm("Похожий чек уже есть. Добавить снова?"))return;
+for(let v of scanRows)merge(s.stock,v.n,v.q,v.u,v.c);
+if(scanType==="receipt")s.history.push({
+date:dateKey(),total,count:scanRows.length,key:signature
+});
+scanRows=[];preview="";save();go("stock");
+}
+
+function budget(){
+let spent=monthlySpent(),b=Number(s.budget)||0;
+return `<h2>💳 Семейный бюджет</h2>
+<section><small>Потрачено за месяц</small>
+<div class="metric">${money(spent)}</div>
+<p>Лимит: ${money(b)}</p>
+<div class="progress"><div style="width:${b?Math.min(100,spent/b*100):0}%"></div></div>
+<p>Остаток: ${money(b-spent)}</p>
+</section><section><h3>История чеков</h3>
+${s.history.slice().reverse().map(x=>
+`<div class="item">${esc(x.date)}<p>${x.count} позиций · ${money(x.total)}</p></div>`
+).join("")||"Чеков пока нет"}</section>`;
+}
+
+function settings(){
+return `<h2>⚙️ Настройки семьи</h2>
+<section>
+<label>Взрослых<input id="ad" type="number" min="0" max="20" value="${s.adults}"></label>
+<label>Детей<input id="ki" type="number" min="0" max="20" value="${s.kids}"></label>
+<label>Возраст ребёнка, месяцев<input id="ag" type="number" min="0" value="${s.age}"></label>
+<label>Бюджет на месяц, ₽<input id="bu" type="number" min="0" value="${s.budget}"></label>
+<label>Тема<select id="th">
+${[["dark","Тёмная"],["light","Светлая"],["system","Системная"]].map(x=>
+`<option value="${x[0]}" ${s.theme===x[0]?"selected":""}>${x[1]}</option>`).join("")}
+</select></label>
+<button onclick="saveSettings()">Сохранить настройки</button>
+</section>
+<section><small>Детские блюда рассчитаны на детей от года. Учитывайте аллергию, безопасную текстуру пищи и индивидуальные рекомендации педиатра. Возраст пока не меняет состав рецептов.</small></section>
+<section><h3>Резервная копия</h3>
+<button onclick="backup()">Скачать данные</button>
+<label>Восстановить данные
+<input type="file" accept=".json" onchange="restore(this)">
+</label></section>`;
+}
+
+function saveSettings(){
+s.adults=Math.max(0,Math.min(20,Number($("ad").value)||0));
+s.kids=Math.max(0,Math.min(20,Number($("ki").value)||0));
+s.age=Math.max(0,Number($("ag").value)||0);
+s.budget=Math.max(0,Number($("bu").value)||0);
+s.theme=$("th").value;
+save();render();
+}
+
+function backup(){
+let a=document.createElement("a");
+let url=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:"application/json"}));
+a.href=url;a.download="bratik-backup.json";a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+async function restore(input){
+try{
+let data=JSON.parse(await input.files[0].text());
+if(!Array.isArray(data.stock)||!Array.isArray(data.buy))
+throw new Error("Неверный файл");
+if(!confirm("Заменить текущие данные резервной копией?"))return;
+s={...s,...data};save();render();
+}catch(e){alert("Не удалось восстановить данные")}
+}
+
+function render(){
+applyTheme();
+$("nav").innerHTML=tabs.map(([p,i,n])=>
+`<button class="${page===p?"active":"secondary"}"
+onclick="go('${p}')">${i}<br>${n}</button>`).join("");
+let views={home,stock,scan,buy,menu,week,
+recipes:recipeList,fav:favorites,budget,settings};
+$("app").innerHTML=(views[page]||home)();
+}
+
+async function init(){
+try{
+let res=await fetch("./recipes.json",{cache:"no-store"});
+if(!res.ok)throw new Error("Файл recipes.json не найден");
+let data=await res.json();
+if(!Array.isArray(data))throw new Error("Неверный формат базы");
+db=data.filter(r=>r.name&&r.meal&&Array.isArray(r.ingredients));
+if(db.length!==300)
+error="Загружено "+db.length+" рецептов вместо 300";
+}catch(e){error=e.message}
+render();
+}
+
+applyTheme();
+init();
 </script>
+</body>
+</html>
