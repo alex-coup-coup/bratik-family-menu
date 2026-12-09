@@ -1,155 +1,100 @@
 (() => {
   let worker = null;
-  let loading = null;
   let running = false;
   let progress = () => {};
 
-  async function loadLibrary() {
-    if (window.Tesseract) return;
-
-    if (!loading) {
-      loading = new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-
-        script.src =
-          "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-
-        script.onload = resolve;
-
-        script.onerror = () => {
-          loading = null;
-          script.remove();
-          reject(new Error("Не удалось загрузить сканер"));
-        };
-
-        document.head.appendChild(script);
-      });
-    }
-
-    await loading;
-  }
-
-  function number(value) {
-    return Number(String(value).replace(",", "."));
-  }
+  const num = v =>
+    Number(String(v).replace(",", "."));
 
   function category(name) {
     const n = name.toLowerCase();
 
-    if (/пельмен|хинкал|заморож|бульмен/.test(n))
+    if (/пельмен|хинкал|бульмен|заморож/.test(n))
       return "Заморозка";
 
-    if (/молок|сыр|творог|кефир|сметан|йогурт|сливки|сиртаки/.test(n))
+    if (/сыр|молок|творог|кефир|сметан|сиртаки/.test(n))
       return "Молочные продукты";
 
-    if (/куриц|говядин|свинин|колбас|фарш|сосиск|индейк/.test(n))
+    if (/колбас|куриц|говядин|свинин|фарш/.test(n))
       return "Мясо";
 
-    if (/картоф|морков|огур|томат|яблок|банан|лимон|лук|салат|капуст/.test(n))
+    if (/лимон|огур|томат|картоф|морков|салат|яблок|банан/.test(n))
       return "Овощи и фрукты";
 
     if (/хлеб|батон|булоч/.test(n))
       return "Хлеб";
 
-    if (/рыба|лосос|треск|минтай|скумбр/.test(n))
-      return "Рыба";
-
-    if (/чай|кофе|сок|напиток|вода/.test(n))
+    if (/чай|кофе|сок|напиток/.test(n))
       return "Напитки";
 
-    if (/соус|кетчуп|майонез/.test(n))
-      return "Соусы";
-
-    if (/шоколад|конфет|печенье/.test(n))
-      return "Сладости";
+    if (/рыба|лосос|минтай|треск/.test(n))
+      return "Рыба";
 
     return "Бакалея";
   }
 
-  function extractQuantity(text) {
-    const value = text
-      .toLowerCase()
-      .replace(/×/g, "x")
-      .replace(/х/g, "x");
+  function extractQuantity(name, packs) {
+    let quantity = null;
+    let unit = null;
+    let assumed = false;
 
-    const matches = [...value.matchAll(
-      /(\d+(?:[.,]\d+)?)\s*(кг|мл|гр|г|л|шт|kg|ml|g|l)(?![а-яёa-z])/gi
-    )];
+    const tea = name.match(
+      /(\d+)\s*пакетик[а-яё]*\s*[xх×*]\s*(\d+(?:[.,]\d+)?)\s*г/i
+    );
 
-    if (matches.length !== 1) {
+    const weight = name.match(
+      /(\d+(?:[.,]\d+)?)\s*(кг|мл|гр|г|л|шт)(?![а-яё])/i
+    );
+
+    const weighted = name.match(
+      /вес\s*\((\d+(?:[.,]\d+)?)\)/i
+    );
+
+    if (tea) {
+      quantity = num(tea[1]) * num(tea[2]);
+      unit = "г";
+    } else if (weight) {
+      quantity = num(weight[1]);
+      unit = weight[2].toLowerCase();
+    } else if (weighted) {
+      quantity = num(weighted[1]);
+      unit = "кг";
+      assumed = true;
+    }
+
+    if (quantity === null) {
       return {
         quantity: null,
         unit: null,
-        needsReview: true
+        assumed: false
       };
     }
 
-    const match = matches[0];
+    quantity *= packs;
 
-    let quantity = number(match[1]);
-    let unit = match[2].toLowerCase();
-
-    const tail = value.slice(
-      match.index + match[0].length
-    );
-
-    const head = value.slice(0, match.index);
-
-    const after = tail.match(
-      /^\s*[*x]\s*(\d+)(?![\d.,])/
-    );
-
-    const before = head.match(
-      /(\d+)\s*[*x]\s*$/
-    );
-
-    if (after && before) {
-      return {
-        quantity: null,
-        unit: null,
-        needsReview: true
-      };
-    }
-
-    if (after) quantity *= number(after[1]);
-    if (before) quantity *= number(before[1]);
-
-    if (unit === "кг" || unit === "kg") {
+    if (unit === "кг") {
       quantity *= 1000;
       unit = "г";
     }
 
-    if (unit === "л" || unit === "l") {
+    if (unit === "л") {
       quantity *= 1000;
       unit = "мл";
     }
 
-    if (unit === "g" || unit === "гр")
-      unit = "г";
-
-    if (unit === "ml")
-      unit = "мл";
-
-    if (!Number.isFinite(quantity) ||
-        quantity <= 0) {
-      return {
-        quantity: null,
-        unit: null,
-        needsReview: true
-      };
-    }
+    if (unit === "гр") unit = "г";
 
     return {
       quantity: Math.round(quantity * 100) / 100,
       unit,
-      needsReview: true
+      assumed
     };
   }
 
   function parseReceipt(text) {
     const lines = text.split(/\r?\n/);
-
-    const items = [];
+    const blocks = [];
+    let current = null;
     let total = null;
 
     for (const raw of lines) {
@@ -157,43 +102,80 @@
 
       if (!line) continue;
 
-      const price = line.match(
-        /(\d+[.,]\d{2})\s*(?:₽|руб\.?)?$/i
+      const sum = line.match(
+        /^итого\s+(\d+[.,]\d{2})/i
       );
 
-      if (/^(итого|итог|к оплате|сумма чека)/i.test(line)) {
-        if (price) total = number(price[1]);
+      if (sum) {
+        total = num(sum[1]);
+        current = null;
         continue;
       }
 
-      if (/^(ндс|кассир|наличными|безналичными|инн|фискальн|сдача|скидка|оплата)/i.test(line))
+      const start = line.match(
+        /^(\d{1,3})[.)]\s+(.+)$/
+      );
+
+      if (start) {
+        current = {
+          lines: [start[2]]
+        };
+
+        blocks.push(current);
         continue;
+      }
 
-      if (!price) continue;
+      if (!current) continue;
 
-      const name = line
-        .slice(0, price.index)
-        .trim()
-        .replace(/^\d+[.)]\s*/, "");
+      if (/^(агент|ateht|arent|агeнт|инн|признак|ндс|hac|hic|безналич|№)/i.test(line)) {
+        current = null;
+        continue;
+      }
 
-      if (!/[а-яёa-z]/i.test(name)) continue;
+      current.lines.push(line);
+    }
 
-      const amount = extractQuantity(name);
+    const items = [];
+
+    for (const block of blocks) {
+      const first = block.lines[0];
+
+      const columns = first.match(
+        /(\d+[.,]\d{2})\s+(\d+(?:[.,]\d+)?)\s+(?:НДС|HAC|HIC|HDC|HДC|НДC)\s+(\d+[.,]\d{2})\s*$/i
+      );
+
+      if (!columns) continue;
+
+      const packs = num(columns[2]);
+      const price = num(columns[3]);
+
+      const name = [
+        first.slice(0, columns.index),
+        ...block.lines.slice(1)
+      ]
+        .join(" ")
+        .replace(/\d+\s*%/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      const amount =
+        extractQuantity(name, packs);
 
       items.push({
         name,
         quantity: amount.quantity,
         unit: amount.unit,
-        price: number(price[1]),
+        assumed: amount.assumed,
+        packs,
+        price,
         category: category(name),
         needsReview: true
       });
     }
 
     const calculatedTotal = Math.round(
-      items.reduce((sum, item) =>
-        sum + item.price, 0
-      ) * 100
+      items.reduce((s, i) => s + i.price, 0)
+      * 100
     ) / 100;
 
     return {
@@ -209,16 +191,44 @@
     };
   }
 
+  async function loadLibrary() {
+    if (window.Tesseract) return;
+
+    await new Promise((resolve, reject) => {
+      const script =
+        document.createElement("script");
+
+      script.src =
+        "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+
+      script.onload = resolve;
+
+      script.onerror = () => {
+        script.remove();
+        reject(new Error(
+          "Не удалось загрузить сканер"
+        ));
+      };
+
+      document.head.appendChild(script);
+    });
+  }
+
   window.BratikScanner = {
     parseReceipt,
 
     async scan(file, onProgress = () => {}) {
-      if (!file || !file.type.startsWith("image/")) {
-        throw new Error("Выберите фотографию чека");
+      if (!file ||
+          !file.type.startsWith("image/")) {
+        throw new Error(
+          "Выберите фотографию чека"
+        );
       }
 
       if (running) {
-        throw new Error("Распознавание уже выполняется");
+        throw new Error(
+          "Распознавание уже выполняется"
+        );
       }
 
       running = true;
@@ -234,12 +244,14 @@
             "rus+eng",
             1,
             {
-              logger: message => {
-                if (message.status === "recognizing text") {
+              logger: m => {
+                if (m.status ===
+                    "recognizing text") {
                   progress(
                     "Распознавание: " +
-                    Math.round(message.progress * 100) +
-                    "%"
+                    Math.round(
+                      m.progress * 100
+                    ) + "%"
                   );
                 }
               }
@@ -247,11 +259,14 @@
           );
         }
 
-        const result = await worker.recognize(file);
+        const result =
+          await worker.recognize(file);
 
-        progress("Проверяем вес и количество...");
+        progress("Обработка товаров...");
 
-        return parseReceipt(result.data.text);
+        return parseReceipt(
+          result.data.text
+        );
 
       } finally {
         running = false;
@@ -259,5 +274,5 @@
     }
   };
 
-  console.log("Братик 6.5: сканер готов");
+  console.log("Братик 6.6 Free");
 })();
