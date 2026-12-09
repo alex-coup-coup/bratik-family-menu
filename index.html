@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101815"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Братик 7.0</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101815"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><title>Братик 7.1</title>
 <style>
 *{box-sizing:border-box}:root{color-scheme:dark;--bg:#101815;--card:#1b2922;--card2:#24352c;--text:#f1f7f3;--muted:#a9baaf;--line:#35483d;--green:#32a06e;--danger:#d85d5d;--shadow:0 10px 30px #0003}body.light{color-scheme:light;--bg:#f4f6f2;--card:#fff;--card2:#edf2ed;--text:#173527;--muted:#65776c;--line:#d3ded5;--shadow:0 8px 26px #17352712}html{background:var(--bg);-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}header{padding:max(18px,env(safe-area-inset-top)) 18px 22px;background:linear-gradient(145deg,#173b2b,#20553d);color:#fff}header small{opacity:.78;letter-spacing:.08em}header h1{margin:5px 0 0;font-size:30px}main{max-width:900px;margin:auto;padding:14px 14px calc(92px + env(safe-area-inset-bottom))}h2{margin:8px 2px 14px}h3{margin:6px 0 12px}.muted,small{color:var(--muted)}section,.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}button,input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:12px;min-height:46px}input,select,textarea{width:100%;padding:11px;background:var(--bg);color:var(--text);margin:5px 0 10px}button{padding:10px 14px;background:var(--green);color:white;cursor:pointer;font-weight:650;touch-action:manipulation}button.secondary{background:var(--card2);color:var(--text)}button.danger{background:var(--danger)}button:disabled{opacity:.55;cursor:wait}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.actions{display:flex;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.metric{font-size:28px;font-weight:750}.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:var(--card2);font-size:13px}.good{color:#61d595}.warn{color:#ffbd66}.progress{height:9px;background:var(--line);border-radius:10px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--green)}details{margin:10px 0}summary{cursor:pointer;font-weight:650}img.preview{width:100%;max-height:340px;object-fit:contain;background:#0002;border-radius:12px}nav{position:fixed;z-index:20;bottom:0;left:0;right:0;display:flex;gap:4px;overflow-x:auto;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}nav button{flex:1;min-width:68px;padding:7px 3px;min-height:54px;font-size:11px;background:transparent;color:var(--muted);border:0}nav button.active{background:var(--card2);color:var(--text)}nav span{display:block;font-size:20px}.toast{position:fixed;z-index:40;left:50%;bottom:calc(82px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90%;padding:12px 16px;border-radius:12px;background:#07110d;color:#fff;box-shadow:var(--shadow)}@media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr)}nav{left:50%;right:auto;width:min(900px,100%);transform:translateX(-50%)}}@media(max-width:390px){main{padding-left:10px;padding-right:10px}.row>*{min-width:100%}.actions button{flex:1}header h1{font-size:27px}}
 @media(max-width:599px){
@@ -9,4 +9,120 @@
   main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}
   .toast{bottom:calc(110px + env(safe-area-inset-bottom))}
 }
-</style></head><body><header><small>СЕМЕЙНЫЙ ПОМОЩНИК · 7.0</small><h1>🍳 Братик</h1></header><main id="app" aria-live="polite">Загружаем рецепты…</main><nav id="nav" aria-label="Разделы"></nav><div id="toast" class="toast" hidden></div><script src="./core.js"></script><script src="./scanner.js"></script><script src="./fridge-ai.js"></script><script src="./app.js"></script><script type="module" src="./firebase.js"></script></body></html>
+.holiday-header{position:relative}
+.holiday-toggle{
+  position:absolute;top:max(18px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));
+  display:grid;place-items:center;width:48px;height:48px;padding:0;
+  color:#fff;background:#ffffff16;border:1px solid #ffffff65;font-size:25px
+}
+.holiday-toggle:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.holiday-toggle[aria-pressed="true"]{background:#f6dfa3;color:#19352b;border-color:#f6dfa3}
+.holiday-header h1,.holiday-header small{display:block;padding-right:58px}
+.holiday-banner{margin:12px 0 0;color:#ffebbe;font-weight:650}
+.holiday-tree{margin-right:6px}
+.holiday-lights{display:flex;justify-content:space-between;align-items:center;margin-top:12px;max-width:330px}
+.holiday-lights i{
+  width:7px;height:7px;border-radius:50%;background:currentColor;color:#f6d184;
+  animation:holiday-glow 3.8s ease-in-out infinite alternate
+}
+.holiday-lights i:nth-child(3n+1){color:#ffaaa3;animation-delay:-1.3s}
+.holiday-lights i:nth-child(3n+2){color:#a1e8c5;animation-delay:-2.6s}
+@keyframes holiday-glow{from{opacity:.6}to{opacity:1}}
+body.holiday{--line:#52634b;--green:#287454}
+body.light.holiday{--line:#b3c2a4;--green:#246649}
+body.holiday .holiday-header{background:linear-gradient(130deg,#133e31,#215c47 66%,#61343b)}
+body.light.holiday .holiday-header{background:linear-gradient(130deg,#28573d,#25664b 66%,#7a4047)}
+body.holiday nav button.active{box-shadow:inset 0 -2px #d3a94a}
+body.holiday main,body.holiday .holiday-header{position:relative;z-index:1}
+.holiday-snow{
+  position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:50;
+  color:#d5ecff;contain:strict;--fall-distance:100vh
+}
+@supports(height:100dvh){.holiday-snow{--fall-distance:100dvh}}
+body.light .holiday-snow{color:#486c91}
+.holiday-snow i{
+  position:absolute;top:0;left:var(--x);font:normal var(--size)/1 system-ui;
+  opacity:var(--opacity,.46);animation:holiday-fall var(--speed) var(--delay) linear infinite
+}
+@keyframes holiday-fall{
+  from{transform:translate3d(-12px,-24px,0)}
+  to{transform:translate3d(20px,calc(var(--fall-distance) + 24px),0)}
+}
+@media(max-width:600px){.holiday-snow i:nth-child(n+13){display:none}}
+body.holiday-paused .holiday-lights i,body.holiday-paused .holiday-snow i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+  .holiday-snow{display:none}
+  .holiday-lights i,.holiday-snow i{animation:none}
+}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<header class="holiday-header">
+  <small>СЕМЕЙНЫЙ ПОМОЩНИК · 7.1</small>
+  <h1>🍳 Братик</h1>
+  <button id="holiday-toggle" class="holiday-toggle" type="button" aria-label="Новогодняя тема" aria-pressed="false">❄</button>
+  <p id="holiday-banner" class="holiday-banner" hidden><span class="holiday-tree" aria-hidden="true">🎄</span> С Новым годом!</p>
+  <div id="holiday-lights" class="holiday-lights" aria-hidden="true" hidden>
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
+</header>
+<div id="holiday-snow" class="holiday-snow" aria-hidden="true" hidden></div>
+<main id="app" aria-live="polite">Загружаем рецепты…</main>
+<nav id="nav" aria-label="Разделы"></nav>
+<div id="toast" class="toast" hidden></div>
+<script>
+(() => {
+  const key = "bratik:holiday-theme";
+  const toggle = document.getElementById("holiday-toggle");
+  const snow = document.getElementById("holiday-snow");
+  const decorations = [snow, document.getElementById("holiday-banner"), document.getElementById("holiday-lights")];
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let enabled = false;
+
+  function updateSnow() {
+    if (!enabled || reducedMotion.matches) {
+      snow.replaceChildren();
+      return;
+    }
+    if (snow.childElementCount) return;
+    const flakes = document.createDocumentFragment();
+    for (let i = 0; i < 24; i++) {
+      const flake = document.createElement("i");
+      flake.textContent = i % 3 === 0 ? "❄" : "•";
+      flake.style.setProperty("--x", (2 + (i * 43) % 95) + "%");
+      flake.style.setProperty("--size", (9 + i * 7 % 13) + "px");
+      flake.style.setProperty("--opacity", ((26 + i * 13 % 34) / 100).toFixed(2));
+      flake.style.setProperty("--speed", (12 + i * 3 % 9) + "s");
+      flake.style.setProperty("--delay", (-i * 1.7 % 13) + "s");
+      flakes.appendChild(flake);
+    }
+    snow.appendChild(flakes);
+  }
+
+  function apply() {
+    document.body.classList.toggle("holiday", enabled);
+    toggle.setAttribute("aria-pressed", String(enabled));
+    decorations.forEach(element => { element.hidden = !enabled; });
+    updateSnow();
+  }
+
+  try { enabled = localStorage.getItem(key) === "1"; } catch {}
+  apply();
+  toggle.addEventListener("click", () => {
+    enabled = !enabled;
+    try { localStorage.setItem(key, enabled ? "1" : "0"); } catch {}
+    apply();
+  });
+  if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", updateSnow);
+  else reducedMotion.addListener(updateSnow);
+  document.addEventListener("visibilitychange", () => {
+    document.body.classList.toggle("holiday-paused", document.hidden);
+  });
+})();
+</script>
+<script src="./core.js"></script>
+<script src="./scanner.js"></script>
+<script src="./fridge-ai.js"></script>
+<script src="./app.js"></script>
+<script type="module" src="./firebase.js"></script>
+</body></html>
