@@ -613,6 +613,87 @@ render();
 
 applyTheme();
 init();
+</script><script type="module" src="./firebase.js"></script>
+
+<section id="cloud-panel" style="
+margin:16px;
+padding:16px;
+border:1px solid #35473d;
+border-radius:16px;
+margin-bottom:120px">
+
+<h3>☁️ Семейный аккаунт</h3>
+
+<p id="cloud-status">Подключение к Firebase...</p>
+
+<div id="cloud-login">
+  <input id="cloud-email"
+    type="email"
+    placeholder="Электронная почта"
+    autocomplete="email">
+
+  <input id="cloud-password"
+    type="password"
+    placeholder="Пароль"
+    autocomplete="current-password">
+
+  <button id="cloud-enter">Войти</button>
+</div>
+
+<div id="cloud-account" hidden>
+  <p id="cloud-user"></p>
+  <button id="cloud-exit">Выйти</button>
+</div>
+
+</section>
+
+<script>
+function setupCloud() {
+  const cloud = window.BratikCloud;
+  if (!cloud) return;
+
+  const el = id => document.getElementById(id);
+
+  el("cloud-enter").onclick = async () => {
+    try {
+      await cloud.login(
+        el("cloud-email").value.trim(),
+        el("cloud-password").value
+      );
+      el("cloud-password").value = "";
+    } catch (e) {
+      el("cloud-status").textContent =
+        "Ошибка входа: " + e.message;
+    }
+  };
+
+  el("cloud-exit").onclick = async () => {
+    await cloud.logout();
+  };
+
+  cloud.onUser(user => {
+    el("cloud-login").hidden = !!user;
+    el("cloud-account").hidden = !user;
+
+    el("cloud-status").textContent = user
+      ? "🟢 Аккаунт подключён"
+      : "Войдите в семейный аккаунт";
+
+    el("cloud-user").textContent =
+      user ? user.email : "";
+  });
+}
+
+if (window.BratikCloud) {
+  setupCloud();
+} else {
+  window.addEventListener(
+    "bratik-cloud-ready",
+    setupCloud,
+    { once: true }
+  );
+}
 </script>
+
 </body>
 </html>
