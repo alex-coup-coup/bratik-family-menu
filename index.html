@@ -1153,6 +1153,7 @@ margin-bottom:120px">
         quantity.min = "0";
         quantity.step = "any";
         quantity.placeholder = "Количество";
+        quantity.value = item.quantity ?? "";
 
         const unit =
           document.createElement("select");
@@ -1164,7 +1165,7 @@ margin-bottom:120px">
           option.value = u;
           option.textContent = u;
           unit.appendChild(option);
-        });
+        });unit.value = item.unit || "г";
 
         const category =
           document.createElement("p");
@@ -1192,6 +1193,24 @@ margin-bottom:120px">
           : "Итого: " + result.total + " ₽";
 
       output.appendChild(total);
+      const check = document.createElement("p");
+
+if (result.difference === null) {
+  check.textContent =
+    "⚠️ Проверьте итоговую сумму";
+  check.style.color = "#ffb74d";
+} else if (Math.abs(result.difference) < 0.01) {
+  check.textContent =
+    "✅ Сумма чека совпадает";
+  check.style.color = "#49c879";
+} else {
+  check.textContent =
+    "⚠️ Расхождение: " +
+    result.difference.toFixed(2) + " ₽";
+  check.style.color = "#ffb74d";
+}
+
+output.appendChild(check);
 
       el("ocr-text").value = result.rawText;
       el("ocr-text").hidden = false;
