@@ -13,6 +13,7 @@ import {
   getDoc,
   setDoc,
   onSnapshot,
+  runTransaction,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
@@ -31,7 +32,7 @@ const db = getFirestore(app);
 
 function familyDoc() {
   if (!auth.currentUser) {
-    throw new Error("Войдите в семейный аккаунт");
+    throw new Error("Войдите в аккаунт");
   }
 
   return doc(
@@ -59,25 +60,86 @@ window.BratikCloud = {
   },
 
   async load() {
-    const snapshot = await getDoc(familyDoc());
-    return snapshot.exists()
-      ? snapshot.data().state
+    const snap = await getDoc(familyDoc());
+
+    return snap.exists()
+      ? snap.data().state
       : null;
   },
 
-  async save(state) {
-    await setDoc(familyDoc(), {
-      state: JSON.parse(JSON.stringify(state)),
-      updatedAt: serverTimestamp()
+  async loadVersion() {
+    const snap = await getDoc(familyDoc());
+
+    return snap.exists()
+      ? {
+          state: snap.data().state,
+          revision: snap.data().revision || 0
+        }
+      : {
+          state: null,
+          revision: 0
+        };
+  },
+
+  async save(state, expectedRevision = null) {
+    const ref = familyDoc();
+
+    const clean = JSON.parse(
+      JSON.stringify(state)
+    );
+
+    return runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+
+      const revision = snap.exists()
+        ? snap.data().revision || 0
+        : 0;
+
+      if (
+        expectedRevision !== null &&
+        revision !== expectedRevision
+      ) {
+        throw new Error(
+          "Данные изменились на другом телефоне"
+        );
+      }
+
+      const next = revision + 1;
+
+      tx.set(ref, {
+        state: clean,
+        revision: next,
+        updatedAt: serverTimestamp()
+      });
+
+      return next;
     });
   },
 
   subscribe(callback, onError) {
     return onSnapshot(
       familyDoc(),
-      snapshot => {
-        if (snapshot.exists()) {
-          callback(snapshot.data().state);
+      snap => {
+        if (snap.exists()) {
+          callback(snap.data().state);
+        }
+      },
+      onError
+    );
+  },
+
+  subscribeVersion(callback, onError) {
+    return onSnapshot(
+      familyDoc(),
+      snap => {
+        if (
+          snap.exists() &&
+          !snap.metadata.hasPendingWrites
+        ) {
+          callback({
+            state: snap.data().state,
+            revision: snap.data().revision || 0
+          });
         }
       },
       onError
@@ -89,4 +151,4 @@ window.dispatchEvent(
   new Event("bratik-cloud-ready")
 );
 
-console.log("Братик: Firebase подключён");
+console.log("Братик: Firebase Sync 2.0");
