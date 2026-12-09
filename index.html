@@ -695,5 +695,109 @@ if (window.BratikCloud) {
 }
 </script>
 
-</body>
+</body><script>
+function connectFamilySync() {
+  const panel = document.getElementById("cloud-account");
+
+  if (!panel || document.getElementById("sync-tools")) return;
+
+  const tools = document.createElement("div");
+  tools.id = "sync-tools";
+  tools.style.marginTop = "16px";
+
+  tools.innerHTML = `
+    <h3>☁️ Синхронизация</h3>
+    <p id="sync-status">Готово к синхронизации</p>
+
+    <button id="sync-upload">
+      Сохранить в облако
+    </button>
+
+    <button id="sync-download"
+      class="secondary">
+      Загрузить из облака
+    </button>
+  `;
+
+  panel.appendChild(tools);
+
+  const status = document.getElementById("sync-status");
+
+  document.getElementById("sync-upload").onclick = async () => {
+    try {
+      status.textContent = "Сохранение...";
+
+      const remote = await window.BratikCloud.load();
+
+      if (remote && !confirm(
+        "Заменить облачные данные данными этого телефона?"
+      )) {
+        status.textContent = "Отменено";
+        return;
+      }
+
+      await window.BratikCloud.save(s);
+
+      status.textContent =
+        "✅ Данные сохранены: " +
+        new Date().toLocaleTimeString("ru-RU");
+
+    } catch (e) {
+      status.textContent = "Ошибка: " + e.message;
+    }
+  };
+
+  document.getElementById("sync-download").onclick = async () => {
+    try {
+      status.textContent = "Загрузка...";
+
+      const data = await window.BratikCloud.load();
+
+      if (!data) {
+        status.textContent = "В облаке пока нет данных";
+        return;
+      }
+
+      if (!Array.isArray(data.stock) ||
+          !Array.isArray(data.buy)) {
+        throw new Error("Неверный формат данных");
+      }
+
+      if (!confirm(
+        "Заменить данные телефона облачной копией?"
+      )) {
+        status.textContent = "Отменено";
+        return;
+      }
+
+      localStorage.setItem(
+        "bratik-backup-before-sync",
+        JSON.stringify(s)
+      );
+
+      s = {...s, ...data};
+
+      save();
+      render();
+
+      status.textContent =
+        "✅ Данные загружены из облака";
+
+    } catch (e) {
+      status.textContent = "Ошибка: " + e.message;
+    }
+  };
+}
+
+if (window.BratikCloud) {
+  connectFamilySync();
+} else {
+  window.addEventListener(
+    "bratik-cloud-ready",
+    connectFamilySync,
+    {once: true}
+  );
+}
+</script>
+
 </html>
