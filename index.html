@@ -799,5 +799,225 @@ if (window.BratikCloud) {
   );
 }
 </script>
+<script>
+function enableAutoSync() {
+  const cloud = window.BratikCloud;
+
+  if (!cloud || window.autoSyncInstalled) return;
+  window.autoSyncInstalled = true;
+
+  let ready = false;
+  let revision = 0;
+  let timer = null;
+  let unsubscribe = null;
+  let applying = false;
+  let dirty = false;
+  let busy = false;
+  let generation = 0;
+
+  const originalSave = save;
+
+  function status(message) {
+    const el = document.getElementById("sync-status");
+    if (el) el.textContent = message;
+  }
+
+  function backupLocal() {
+    localStorage.setItem(
+      "bratik-backup-before-auto",
+      JSON.stringify(s)
+    );
+  }
+
+  function applyRemote(data) {
+    if (!data ||
+        !Array.isArray(data.stock) ||
+        !Array.isArray(data.buy)) {
+      throw new Error("Неверный формат данных");
+    }
+
+    applying = true;
+
+    try {
+      backupLocal();
+      s = {...s, ...data};
+      originalSave();
+      render();
+    } finally {
+      applying = false;
+    }
+  }
+
+  async function upload() {
+    if (!ready || !dirty || busy) return;
+
+    busy = true;
+    dirty = false;
+
+    const session = generation;
+    const snapshot = JSON.parse(JSON.stringify(s));
+
+    try {
+      status("☁️ Синхронизация...");
+
+      const next = await cloud.save(
+        snapshot, revision
+      );
+
+      if (session !== generation) return;
+
+      revision = next;
+
+      status(
+        "🟢 Синхронизировано в " +
+        new Date().toLocaleTimeString("ru-RU")
+      );
+
+    } catch (e) {
+      if (session !== generation) return;
+
+      dirty = true;
+      ready = false;
+      backupLocal();
+
+      status(
+        "⚠️ Синхронизация остановлена: " +
+        e.message +
+        ". Локальные данные сохранены."
+      );
+
+    } finally {
+      busy = false;
+
+      if (ready && dirty) {
+        clearTimeout(timer);
+        timer = setTimeout(upload, 1200);
+      }
+    }
+  }
+
+  save = function() {
+    originalSave();
+
+    if (!ready || applying) return;
+
+    dirty = true;
+
+    status("Ожидает синхронизации...");
+
+    clearTimeout(timer);
+    timer = setTimeout(upload, 1200);
+  };
+
+  cloud.onUser(async user => {
+    const session = ++generation;
+
+    ready = false;
+    dirty = false;
+    clearTimeout(timer);
+
+    if (unsubscribe) {
+      unsubscribe();
+      unsubscribe = null;
+    }
+
+    if (!user) {
+      status("Войдите в семейный аккаунт");
+      return;
+    }
+
+    try {
+      status("Загрузка семейных данных...");
+
+      const remote = await cloud.loadVersion();
+
+      if (session !== generation) return;
+
+      revision = remote.revision;
+
+      if (remote.state) {
+        if (
+          JSON.stringify(s) !==
+          JSON.stringify(remote.state)
+        ) {
+          if (!confirm(
+            "Загрузить семейные данные из облака? " +
+            "Локальная копия будет сохранена."
+          )) {
+            status("Автосинхронизация отключена");
+            return;
+          }
+
+          applyRemote(remote.state);
+        }
+      } else {
+        status("Сначала сохраните данные вручную");
+        return;
+      }
+
+      ready = true;
+
+      unsubscribe = cloud.subscribeVersion(
+        remote => {
+          if (
+            session !== generation ||
+            !ready ||
+            remote.revision <= revision
+          ) return;
+
+          if (busy) return;
+
+          if (dirty) {
+            ready = false;
+            clearTimeout(timer);
+            backupLocal();
+
+            status(
+              "⚠️ Конфликт изменений. " +
+              "Локальная копия сохранена."
+            );
+
+            return;
+          }
+
+          try {
+            applyRemote(remote.state);
+            revision = remote.revision;
+            status("🟢 Данные обновлены из облака");
+          } catch (e) {
+            ready = false;
+            status("Ошибка: " + e.message);
+          }
+        },
+        error => {
+          ready = false;
+          status("Ошибка: " + error.message);
+        }
+      );
+
+      status("🟢 Автосинхронизация включена");
+
+      const up = document.getElementById("sync-upload");
+      const down = document.getElementById("sync-download");
+
+      if (up) up.disabled = true;
+      if (down) down.disabled = true;
+
+    } catch (e) {
+      status("Ошибка: " + e.message);
+    }
+  });
+}
+
+if (window.BratikCloud) {
+  enableAutoSync();
+} else {
+  window.addEventListener(
+    "bratik-cloud-ready",
+    enableAutoSync,
+    {once: true}
+  );
+}
+</script>
 
 </html>
