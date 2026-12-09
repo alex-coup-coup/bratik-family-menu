@@ -1228,5 +1228,187 @@ output.appendChild(check);
   };
 })();
 </script>
+<script>
+(() => {
+  const output =
+    document.getElementById("ocr-result");
+
+  if (!output) return;
+
+  function addSaveButton() {
+    if (output.querySelector("#ocr-save"))
+      return;
+
+    if (!output.querySelector("input"))
+      return;
+
+    const button =
+      document.createElement("button");
+
+    button.id = "ocr-save";
+    button.type = "button";
+    button.textContent =
+      "✓ Добавить в запасы";
+
+    button.style.cssText =
+      "width:100%;margin-top:15px;" +
+      "padding:16px;background:#27865c;" +
+      "color:white;border-radius:12px";
+
+    button.onclick = () => {
+      const rows = [];
+
+      for (const row of output.children) {
+        const inputs =
+          row.querySelectorAll("input");
+
+        const unit =
+          row.querySelector("select");
+
+        if (inputs.length < 3 || !unit)
+          continue;
+
+        const name =
+          inputs[0].value.trim();
+
+        const price =
+          Number(inputs[1].value);
+
+        let quantity =
+          Number(inputs[2].value);
+
+        let u = unit.value;
+
+        if (!name ||
+            !Number.isFinite(quantity) ||
+            quantity <= 0 ||
+            inputs[1].value === "" ||
+            !Number.isFinite(price) ||
+            price < 0) {
+          alert(
+            "Проверьте количество и цену: " +
+            name
+          );
+          return;
+        }
+
+        if (u === "кг") {
+          quantity *= 1000;
+          u = "г";
+        }
+
+        if (u === "л") {
+          quantity *= 1000;
+          u = "мл";
+        }
+
+        const categoryName =
+          row.querySelector("p")
+            ?.textContent.trim();
+
+        const index =
+          categories.indexOf(categoryName);
+
+        rows.push({
+          n: name,
+          q: quantity,
+          u,
+          c: index < 0 ? 10 : index,
+          price
+        });
+      }
+
+      if (!rows.length) {
+        alert("Нет продуктов для сохранения");
+        return;
+      }
+
+      const total = Math.round(
+        rows.reduce(
+          (sum, x) => sum + x.price, 0
+        ) * 100
+      ) / 100;
+
+      const signature =
+        JSON.stringify(rows);
+
+      if (s.history.some(
+        x => x.key === signature
+      )) {
+        alert("Такой чек уже сохранён");
+        return;
+      }
+
+      if (scanRows.length) {
+        alert(
+          "Сначала сохраните или очистите " +
+          "строки ручного сканера"
+        );
+        return;
+      }
+
+      if (!confirm(
+        "Проверьте вес всех товаров.\n" +
+        "Позиций: " + rows.length + "\n" +
+        "Сумма: " + total + " ₽\n\n" +
+        "Добавить продукты в запасы?"
+      )) return;
+
+      button.disabled = true;
+
+      try {
+        scanType = "receipt";
+        scanRows = rows;
+
+        commitScan();
+
+        output.replaceChildren();
+
+        document.getElementById(
+          "ocr-status"
+        ).textContent =
+          "✓ Чек сохранён в запасы";
+
+        document.getElementById(
+          "ocr-text"
+        ).value = "";
+
+        document.getElementById(
+          "ocr-text"
+        ).hidden = true;
+
+        document.getElementById(
+          "ocr-preview"
+        ).hidden = true;
+
+        alert(
+          "Чек сохранён!\n" +
+          "Продуктов: " + rows.length +
+          "\nРасходы: " + total + " ₽"
+        );
+
+      } catch (error) {
+        button.disabled = false;
+
+        alert(
+          "Ошибка сохранения: " +
+          error.message
+        );
+      }
+    };
+
+    output.appendChild(button);
+  }
+
+  const observer =
+    new MutationObserver(addSaveButton);
+
+  observer.observe(output, {
+    childList: true
+  });
+
+  addSaveButton();
+})();
+</script>
 
 </html>
