@@ -103,11 +103,11 @@
       if (!line) continue;
 
       const sum = line.match(
-        /^итого\s+(\d+[.,]\d{2})/i
+        /^(?:итого?|к\s+оплате)\s*[:=]?\s*(\d[\d \u00a0]*[.,]\d{2})/i
       );
 
       if (sum) {
-        total = num(sum[1]);
+        total = num(sum[1].replace(/\s/g,""));
         current = null;
         continue;
       }
@@ -122,6 +122,13 @@
         };
 
         blocks.push(current);
+        continue;
+      }
+
+      const simple = line.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s*[xх×*]\s*(\d+[.,]\d{2})\s*=\s*(\d+[.,]\d{2})\s*$/i);
+      if (simple) {
+        blocks.push({ lines:[simple[1]], packs:num(simple[2]), price:num(simple[4]) });
+        current = null;
         continue;
       }
 
@@ -144,13 +151,13 @@
         /(\d+[.,]\d{2})\s+(\d+(?:[.,]\d+)?)\s+(?:НДС|HAC|HIC|HDC|HДC|НДC)\s+(\d+[.,]\d{2})\s*$/i
       );
 
-      if (!columns) continue;
+      if (!columns && block.packs === undefined) continue;
 
-      const packs = num(columns[2]);
-      const price = num(columns[3]);
+      const packs = block.packs ?? num(columns[2]);
+      const price = block.price ?? num(columns[3]);
 
       const name = [
-        first.slice(0, columns.index),
+        columns ? first.slice(0, columns.index) : first,
         ...block.lines.slice(1)
       ]
         .join(" ")
@@ -274,5 +281,5 @@
     }
   };
 
-  console.log("Братик 6.6 Free");
+  console.log("Братик 7.0: сканер чеков готов");
 })();
