@@ -1410,5 +1410,298 @@ output.appendChild(check);
   addSaveButton();
 })();
 </script>
+<script src="./fridge-ai.js"></script>
+
+<section id="fridge-ai-panel" style="
+margin:16px;
+padding:16px;
+border:1px solid #35473d;
+border-radius:16px;
+margin-bottom:120px">
+
+  <h3>📷 Умный холодильник</h3>
+  <p>Распознавание продуктов по фотографии</p>
+
+  <label>Сфотографировать холодильник</label>
+
+  <input id="fridge-camera"
+    type="file"
+    accept="image/*"
+    capture="environment">
+
+  <label>Выбрать фотографию</label>
+
+  <input id="fridge-gallery"
+    type="file"
+    accept="image/*">
+
+  <img id="fridge-preview" hidden
+    style="width:100%;border-radius:12px">
+
+  <button id="fridge-start">
+    Найти продукты
+  </button>
+
+  <p id="fridge-status">
+    Загрузите фотографию
+  </p>
+
+  <div id="fridge-results"></div>
+
+  <button id="fridge-manual">
+    + Добавить продукт вручную
+  </button>
+
+  <button id="fridge-save" style="
+    width:100%;
+    background:#27865c;
+    color:white;
+    margin-top:12px;
+    padding:15px;
+    border-radius:12px">
+    Добавить в запасы
+  </button>
+
+</section>
+
+<script>
+(() => {
+  const el = id =>
+    document.getElementById(id);
+
+  let file = null;
+  let previewUrl = null;
+
+  function selectFile(event) {
+    const selected = event.target.files[0];
+
+    if (!selected) return;
+
+    file = selected;
+
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    previewUrl = URL.createObjectURL(file);
+
+    el("fridge-preview").src = previewUrl;
+    el("fridge-preview").hidden = false;
+
+    el("fridge-status").textContent =
+      "Фотография загружена";
+  }
+
+  el("fridge-camera").onchange = selectFile;
+  el("fridge-gallery").onchange = selectFile;
+
+  function addRow(item = {}) {
+    const row = document.createElement("div");
+
+    row.style.cssText =
+      "padding:12px;margin:8px 0;" +
+      "border:1px solid #35473d;" +
+      "border-radius:12px";
+
+    const name = document.createElement("input");
+    name.placeholder = "Название продукта";
+    name.value = item.name || "";
+
+    const quantity =
+      document.createElement("input");
+
+    quantity.type = "number";
+    quantity.min = "0";
+    quantity.step = "any";
+    quantity.placeholder = "Количество";
+    quantity.value = item.quantity ?? "";
+
+    const unit =
+      document.createElement("select");
+
+    ["г","мл","шт","кг","л"].forEach(u => {
+      const option =
+        document.createElement("option");
+
+      option.value = u;
+      option.textContent = u;
+      unit.appendChild(option);
+    });
+
+    unit.value = item.unit || "шт";
+
+    const cat =
+      document.createElement("select");
+
+    categories.forEach((c, i) => {
+      const option =
+        document.createElement("option");
+
+      option.value = i;
+      option.textContent = c;
+      cat.appendChild(option);
+    });
+
+    cat.value = item.name ? "0" : "10";
+
+    const info =
+      document.createElement("p");
+
+    info.textContent = item.detected
+      ? "Видимых объектов: " +
+        item.detected +
+        ". Уточните количество."
+      : "Введите количество продукта";
+
+    const remove =
+      document.createElement("button");
+
+    remove.textContent = "Удалить";
+    remove.type = "button";
+    remove.onclick = () => row.remove();
+
+    row.append(
+      name,
+      quantity,
+      unit,
+      cat,
+      info,
+      remove
+    );
+
+    el("fridge-results").appendChild(row);
+  }
+
+  el("fridge-manual").onclick =
+    () => addRow();
+
+  el("fridge-start").onclick = async () => {
+    if (!file) {
+      alert("Выберите фотографию");
+      return;
+    }
+
+    const button = el("fridge-start");
+    button.disabled = true;
+
+    try {
+      const items =
+        await window.BratikFridgeAI.scan(
+          file,
+          message => {
+            el("fridge-status").textContent =
+              message;
+          }
+        );
+
+      if (el("fridge-results").children.length) {
+        if (!confirm(
+          "Заменить текущий список продуктов?"
+        )) return;
+      }
+
+      el("fridge-results").replaceChildren();
+
+      items.forEach(addRow);
+
+      el("fridge-status").textContent =
+        items.length
+          ? "Найдено продуктов: " +
+            items.length
+          : "Продукты не распознаны. " +
+            "Добавьте их вручную.";
+
+    } catch (error) {
+      el("fridge-status").textContent =
+        "Ошибка: " + error.message;
+
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  el("fridge-save").onclick = () => {
+    const rows = [];
+
+    for (const row of
+         el("fridge-results").children) {
+
+      const inputs =
+        row.querySelectorAll("input");
+
+      const selects =
+        row.querySelectorAll("select");
+
+      const n = inputs[0].value.trim();
+      let q = Number(inputs[1].value);
+      let u = selects[0].value;
+      const c = Number(selects[1].value);
+
+      if (!n || !Number.isFinite(q) || q <= 0) {
+        alert(
+          "Уточните название и количество"
+        );
+        return;
+      }
+
+      if (u === "кг") {
+        q *= 1000;
+        u = "г";
+      }
+
+      if (u === "л") {
+        q *= 1000;
+        u = "мл";
+      }
+
+      rows.push({n,q,u,c});
+    }
+
+    if (!rows.length) {
+      alert("Нет продуктов");
+      return;
+    }
+
+    if (!confirm(
+      "Добавить " + rows.length +
+      " позиций к существующим запасам? " +
+      "Убедитесь, что они ещё не учтены."
+    )) return;
+
+    try {
+      for (const item of rows) {
+        const existing = s.stock.find(x =>
+          x.n.trim().toLowerCase() ===
+          item.n.toLowerCase() &&
+          x.u === item.u
+        );
+
+        if (existing) {
+          existing.q =
+            Number(existing.q) + item.q;
+        } else {
+          s.stock.push(item);
+        }
+      }
+
+      save();
+      render();
+
+      el("fridge-results").replaceChildren();
+
+      el("fridge-status").textContent =
+        "Продукты добавлены в запасы";
+
+      alert(
+        "Продукты добавлены. " +
+        "Бюджет не изменился."
+      );
+
+    } catch (error) {
+      alert("Ошибка: " + error.message);
+    }
+  };
+})();
+</script>
 
 </html>
