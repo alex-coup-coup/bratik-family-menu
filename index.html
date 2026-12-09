@@ -1019,5 +1019,195 @@ if (window.BratikCloud) {
   );
 }
 </script>
+<script src="./scanner.js"></script>
+
+<section id="free-scanner" style="
+margin:16px;
+padding:16px;
+border:1px solid #35473d;
+border-radius:16px;
+margin-bottom:120px">
+
+  <h3>📷 Умный сканер чеков</h3>
+  <p>Бесплатное распознавание текста</p>
+
+  <label>Сфотографировать чек</label>
+  <input id="ocr-camera"
+    type="file"
+    accept="image/*"
+    capture="environment">
+
+  <label>Выбрать фотографию</label>
+  <input id="ocr-gallery"
+    type="file"
+    accept="image/*">
+
+  <img id="ocr-preview" hidden
+    style="width:100%;border-radius:12px">
+
+  <button id="ocr-start">
+    Распознать чек
+  </button>
+
+  <p id="ocr-status">Выберите фотографию</p>
+
+  <div id="ocr-result"></div>
+
+  <textarea id="ocr-text"
+    placeholder="Распознанный текст"
+    style="width:100%;min-height:160px"
+    hidden></textarea>
+
+</section>
+
+<script>
+(() => {
+  let selectedFile = null;
+  let previewUrl = null;
+
+  const el = id =>
+    document.getElementById(id);
+
+  function selectFile(event) {
+    selectedFile = event.target.files[0];
+
+    if (!selectedFile) return;
+
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    previewUrl =
+      URL.createObjectURL(selectedFile);
+
+    el("ocr-preview").src = previewUrl;
+    el("ocr-preview").hidden = false;
+
+    el("ocr-status").textContent =
+      "Фотография загружена";
+
+    el("ocr-result").replaceChildren();
+    el("ocr-text").value = "";
+    el("ocr-text").hidden = true;
+  }
+
+  el("ocr-camera").onchange = selectFile;
+  el("ocr-gallery").onchange = selectFile;
+
+  el("ocr-start").onclick = async () => {
+    if (!selectedFile) {
+      alert("Сначала выберите фотографию");
+      return;
+    }
+
+    const button = el("ocr-start");
+    button.disabled = true;
+
+    try {
+      const result =
+        await window.BratikScanner.scan(
+          selectedFile,
+          message => {
+            el("ocr-status").textContent =
+              message;
+          }
+        );
+
+      const output = el("ocr-result");
+      output.replaceChildren();
+
+      const title =
+        document.createElement("h3");
+
+      title.textContent =
+        "Найдено позиций: " +
+        result.items.length;
+
+      output.appendChild(title);
+
+      result.items.forEach(item => {
+        const row =
+          document.createElement("div");
+
+        row.style.cssText =
+          "padding:12px;border-bottom:" +
+          "1px solid #35473d";
+
+        const name =
+          document.createElement("input");
+
+        name.value = item.name;
+
+        const price =
+          document.createElement("input");
+
+        price.type = "number";
+        price.min = "0";
+        price.step = "0.01";
+        price.value = item.price;
+
+        const quantity =
+          document.createElement("input");
+
+        quantity.type = "number";
+        quantity.min = "0";
+        quantity.step = "any";
+        quantity.placeholder = "Количество";
+
+        const unit =
+          document.createElement("select");
+
+        ["г","мл","шт","кг","л"].forEach(u => {
+          const option =
+            document.createElement("option");
+
+          option.value = u;
+          option.textContent = u;
+          unit.appendChild(option);
+        });
+
+        const category =
+          document.createElement("p");
+
+        category.textContent =
+          item.category;
+
+        row.append(
+          name,
+          price,
+          quantity,
+          unit,
+          category
+        );
+
+        output.appendChild(row);
+      });
+
+      const total =
+        document.createElement("h3");
+
+      total.textContent =
+        result.total === null
+          ? "Итог чека не определён"
+          : "Итого: " + result.total + " ₽";
+
+      output.appendChild(total);
+
+      el("ocr-text").value = result.rawText;
+      el("ocr-text").hidden = false;
+
+      el("ocr-status").textContent =
+        "Распознавание завершено. " +
+        "Проверьте результаты.";
+
+    } catch (error) {
+      el("ocr-status").textContent =
+        "Ошибка: " + error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+})();
+</script>
 
 </html>
