@@ -55,6 +55,56 @@ body.holiday-paused .holiday-lights i,body.holiday-paused .holiday-snow i{animat
   .holiday-lights i,.holiday-snow i{animation:none}
 }
 [hidden]{display:none!important}
+
+/* Shared surfaces for the overview, menu and navigation. */
+body{
+  --accent:#a9d8bd;--accent-ink:#142c21;
+  --mint:#243b31;--peach:#403528;--rose:#412f35;--lilac:#34324a;
+}
+body.light{
+  --accent:#4d429e;--accent-ink:#fff;
+  --mint:#e7f4ed;--peach:#fdf0dc;--rose:#fcebf0;--lilac:#eee9ff;
+  --shadow:0 10px 24px #29365115,0 2px 5px #2936510a;
+}
+body.holiday{--accent:#f6dfa3;--accent-ink:#19352b}
+.mint{--tile:var(--mint)} .peach{--tile:var(--peach)}
+.rose{--tile:var(--rose)} .lilac{--tile:var(--lilac)}
+section,.card{border-radius:22px}
+main>h2{font-size:clamp(23px,4vw,30px);letter-spacing:-.025em}
+.dashboard-grid{gap:12px;margin:12px 0 16px}
+.dashboard-tile{
+  display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;
+  min-width:0;min-height:110px;padding:15px;text-align:left;color:var(--text);
+  background:var(--tile);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)
+}
+.dashboard-tile .metric{font-size:clamp(20px,5vw,29px);line-height:1.15;overflow-wrap:anywhere;letter-spacing:-.02em}
+.tile-label{font-size:14px;font-weight:650}
+.menu-group,.snack-panel summary{
+  padding:12px 15px;border-radius:16px;background:var(--tile);color:var(--text);
+  border:1px solid var(--line)
+}
+.menu-group{margin:18px 0 10px}
+.snack-panel{
+  --tile:var(--peach);padding:10px;border:1px solid var(--line);border-radius:22px;
+  color:var(--text);background:var(--card);box-shadow:var(--shadow)
+}
+.snack-panel summary{min-height:48px}
+.snack-count{float:right;padding:1px 9px;border-radius:20px;background:var(--card);font-variant-numeric:tabular-nums}
+nav{
+  gap:5px;color:var(--text);background:var(--card);box-shadow:var(--shadow);
+  border:1px solid var(--line);border-radius:18px 18px 0 0
+}
+nav button{background:var(--card2);color:var(--text);border-radius:11px}
+nav button.active{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(min-width:700px){
+  nav{width:min(900px,calc(100% - 24px));bottom:8px;border-radius:18px}
+}
+@media(max-width:599px){
+  nav{gap:3px}
+  nav button{min-height:44px}
+  .dashboard-tile{min-height:94px;padding:12px}
+}
 </style></head>
 <body>
 <header class="holiday-header">
