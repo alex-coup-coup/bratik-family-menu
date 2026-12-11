@@ -26,19 +26,26 @@
     if (u === "л") { q *= 1000; u = "мл"; }
     return { q: round(q), u };
   }
+  function inventoryAmount(product, quantity, sourceUnit) {
+    const a = amount(quantity, sourceUnit);
+    // Approximate pantry conversion for generic vegetable oil only (FAO/INFOODS).
+    return a.u === "мл" && name(product) === "масло растительное"
+      ? { q: round(a.q * 0.92), u: "г" }
+      : a;
+  }
   function ingredient(raw) {
     const x = Array.isArray(raw)
       ? { n: raw[0], q: raw[1], u: raw[2] }
       : { n: raw.name || raw.n, q: raw.quantity ?? raw.q, u: raw.unit || raw.u };
-    const a = amount(x.q, x.u);
+    const a = inventoryAmount(x.n, x.q, x.u);
     return { n: String(x.n || "").trim(), q: a.q, u: a.u };
   }
   function recipeIngredients(recipe) { return (recipe.ingredients || []).map(ingredient).filter(x => x.n && x.q > 0); }
-  function same(a, b) { return name(a.n) === name(b.n) && amount(a.q, a.u).u === amount(b.q, b.u).u; }
+  function same(a, b) { return name(a.n) === name(b.n) && inventoryAmount(a.n, a.q, a.u).u === inventoryAmount(b.n, b.q, b.u).u; }
   function available(stock, target) {
     const t = ingredient(target);
     return round((stock || []).reduce((sum, item) => {
-      const a = amount(item.q, item.u);
+      const a = inventoryAmount(item.n, item.q, item.u);
       return name(item.n) === name(t.n) && a.u === t.u ? sum + a.q : sum;
     }, 0));
   }
@@ -67,10 +74,10 @@
     return round(coverage(recipe, portions, stock) - Math.min(30, missingTotal / needTotal * 30) - recentPenalty);
   }
   function add(list, raw, mode) {
-    const a = amount(raw.q, raw.u); const item = { ...raw, n: String(raw.n || "").trim(), q: a.q, u: a.u };
+    const a = inventoryAmount(raw.n, raw.q, raw.u); const item = { ...raw, n: String(raw.n || "").trim(), q: a.q, u: a.u };
     const found = list.find(x => same(x, item));
     if (found) {
-      const previous = amount(found.q, found.u).q;
+      const previous = inventoryAmount(found.n, found.q, found.u).q;
       found.q = mode === "max" ? Math.max(previous, item.q) : round(previous + item.q);
       found.u = item.u;
     }
@@ -84,7 +91,7 @@
     for (const need of requirements(recipe, portions)) {
       let left = need.q;
       for (const item of next) {
-        const a = amount(item.q, item.u);
+        const a = inventoryAmount(item.n, item.q, item.u);
         if (name(item.n) !== name(need.n) || a.u !== need.u || left <= 0) continue;
         const used = Math.min(a.q, left);
         item.q = round(a.q - used); item.u = a.u; left = round(left - used);
@@ -112,5 +119,5 @@
     });
     return errors;
   }
-  return { round, name, unit, amount, ingredient, recipeIngredients, available, requirements, missing, coverage, score, add, consume, shopping, validateRecipes };
+  return { round, name, unit, amount, inventoryAmount, ingredient, recipeIngredients, available, requirements, missing, coverage, score, add, consume, shopping, validateRecipes };
 });

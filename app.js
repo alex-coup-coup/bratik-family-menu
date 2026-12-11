@@ -52,7 +52,7 @@ function ensurePlan(){
       for(const need of C.requirements(recipe,portions(child))){
         let left=need.q;
         for(const item of remaining){
-          const amount=C.amount(item.q,item.u);
+          const amount=C.inventoryAmount(item.n,item.q,item.u);
           if(C.name(item.n)!==C.name(need.n)||amount.u!==need.u||left<=0)continue;
           const take=Math.min(amount.q,left);
           Object.assign(item,{q:C.round(amount.q-take),u:amount.u});
